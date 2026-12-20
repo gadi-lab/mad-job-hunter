@@ -9,3 +9,4 @@ data/last_run.json
 data/final_qualifying.json
 data/restored_check.json
 logs/
+.venv*/
