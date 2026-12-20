@@ -24,6 +24,8 @@ from datetime import datetime, timedelta, timezone
 import requests
 from bs4 import BeautifulSoup
 
+from config import ANALYST_TITLE_TERMS
+
 from .base import RawJob, looks_relevant
 
 BASE_URL = "https://www.alljobs.co.il"
@@ -76,7 +78,15 @@ def fetch_search_page(keyword: str, page: int = 1) -> str:
     return resp.text
 
 
-def parse_jobs(html: str, keyword: str) -> list[RawJob]:
+def _analyst_title(title: str) -> bool:
+    t = title.lower()
+    return any(term in t for term in ANALYST_TITLE_TERMS)
+
+
+def parse_jobs(html: str, keyword: str, tool_search: bool = False) -> list[RawJob]:
+    """tool_search=True for GA4_SEARCH_KEYWORDS queries: the tool name is
+    in the posting's body, not its title, so the title check is "looks
+    like an analyst/data role" instead of "contains the search phrase"."""
     soup = BeautifulSoup(html, "lxml")
     jobs: list[RawJob] = []
     for card in soup.select('div[id^="job-box-container"]'):
@@ -95,7 +105,10 @@ def parse_jobs(html: str, keyword: str) -> list[RawJob]:
         # query) -- so we must actually check title relevance ourselves,
         # against the title alone (never against the search keyword itself,
         # which would trivially "match" every card and filter nothing).
-        if not (keyword.lower() in title.lower() or looks_relevant(title)):
+        if tool_search:
+            if not (_analyst_title(title) or looks_relevant(title)):
+                continue
+        elif not (keyword.lower() in title.lower() or looks_relevant(title)):
             continue
 
         jobs.append(RawJob(
@@ -127,12 +140,13 @@ def fetch_full_description(job_url: str) -> str:
         return ""
 
 
-def scrape(keywords: list[str]) -> list[RawJob]:
+def scrape(keywords: list[str], tool_keywords: list[str] | None = None) -> list[RawJob]:
     all_jobs: dict[str, RawJob] = {}
-    for kw in keywords:
+    queries = [(kw, False) for kw in keywords] + [(kw, True) for kw in (tool_keywords or [])]
+    for kw, tool_search in queries:
         try:
             html = fetch_search_page(kw)
-            for job in parse_jobs(html, kw):
+            for job in parse_jobs(html, kw, tool_search=tool_search):
                 all_jobs[job.job_url] = job  # dedup within this run by URL
         except requests.RequestException:
             continue
