@@ -47,6 +47,7 @@ SEARCH_KEYWORDS_EN = [
     "Data Analyst",
     "Web Analyst",
     "Digital Analyst",
+    "Digital Data Analyst",
     "BI Analyst",
     "GA4 Specialist",
     "Marketing Analyst",
@@ -57,6 +58,8 @@ SEARCH_KEYWORDS_EN = [
 SEARCH_KEYWORDS_HE = [
     "אנליסט נתונים",
     "אנליסט דיגיטל",
+    "אנליסט דיגיטלי",
+    "אנליסט מוצר",
     "אנליסט/ית BI",
     "אנליסט עסקי",
     "מנתח/ת נתונים",
@@ -65,6 +68,19 @@ SEARCH_KEYWORDS_HE = [
 ]
 
 ALL_SEARCH_KEYWORDS = SEARCH_KEYWORDS_EN + SEARCH_KEYWORDS_HE
+
+# Tool-name searches (added 2026-12). Searching by job title alone almost
+# never surfaced GA4 postings: a 2026-12 test found ~22 GA-requiring AllJobs
+# postings for these queries vs 0 from the title searches, because their
+# titles ("אנליסט/ית שיווק ודיגיטל", "אחראי/ת פרסום דיגיטל ודאטה") don't
+# contain the search phrase. Results from these queries are kept only if
+# the title has one of ANALYST_TITLE_TERMS -- see scrapers/alljobs.py.
+# Analyst roles only, per Gadi (2026-12): digital/advertising manager roles
+# that happen to require GA4 are not the Managed Analyst profile, so generic
+# "data"/"דאטה"/"נתונים" are deliberately NOT here (they let through titles
+# like "אחראי/ת פרסום דיגיטל ודאטה").
+GA4_SEARCH_KEYWORDS = ["GA4", "Google Analytics", "גוגל אנליטיקס"]
+ANALYST_TITLE_TERMS = ["analyst", "analytics", "אנליסט", "אנליטיק", "מנתח"]
 
 # Tech-stack terms used for the fit-score prompt & dashboard filters. Kept
 # bilingual/mixed since Israeli job posts freely mix Hebrew and English for
@@ -125,9 +141,13 @@ STATUS_VALUES = ["NEW", "APPROVED", "CONTACTED", "REPLIED", "REJECTED", "REVIEW"
 # BigQuery/Looker Studio/SQL is also required alongside it. GA4+BigQuery is
 # the ideal match (reflected in fit_score), but GA4+Looker or GA4+SQL are
 # also acceptable per the user's correction -- title alone is never enough.
-GA4_FAMILY_TERMS = ["ga4", "google analytics 4", "google analytics", "gtm", "google tag manager"]
+GA4_FAMILY_TERMS = ["ga4", "google analytics 4", "google analytics", "gtm", "google tag manager",
+                    "גוגל אנליטיקס"]
 BIGQUERY_FAMILY_TERMS = ["bigquery", "big query", "bq"]
-SECONDARY_STACK_TERMS = BIGQUERY_FAMILY_TERMS + ["looker", "looker studio", "sql"]
+# Widened 2026-12 per Gadi: Tableau / Power BI / Python also count as the
+# second requirement next to GA4 (GA4 itself stays mandatory).
+SECONDARY_STACK_TERMS = BIGQUERY_FAMILY_TERMS + ["looker", "looker studio", "sql",
+                                                 "tableau", "power bi", "powerbi", "python"]
 
 # --- Near-miss tier (added 2026-12, per Gadi's decision) ---------------------
 # The GA4 gate above is unchanged and still defines the main list. But in

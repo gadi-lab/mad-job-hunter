@@ -20,7 +20,7 @@ import link_check
 import parser as llm_parser
 import relevance
 from config import (
-    ALL_SEARCH_KEYWORDS, SOURCES, GREENHOUSE_BOARD_TOKENS, COMEET_COMPANY_UIDS,
+    ALL_SEARCH_KEYWORDS, GA4_SEARCH_KEYWORDS, SOURCES, GREENHOUSE_BOARD_TOKENS, COMEET_COMPANY_UIDS,
     RSS_FEED_URLS, BASE_DIR,
 )
 from scrapers.base import RawJob, within_recency_window
@@ -66,7 +66,7 @@ def run_scrapers(progress_cb=None) -> list[RawJob]:
         _tick("alljobs")
         _log("[scrape] alljobs starting...")
         t0 = time.time()
-        found = alljobs.scrape(ALL_SEARCH_KEYWORDS)
+        found = alljobs.scrape(ALL_SEARCH_KEYWORDS, tool_keywords=GA4_SEARCH_KEYWORDS)
         raw_jobs += found
         _log(f"[scrape] alljobs done: {len(found)} in {time.time()-t0:.1f}s")
 
