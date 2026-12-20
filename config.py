@@ -134,26 +134,19 @@ BRAND = {
 
 STATUS_VALUES = ["NEW", "APPROVED", "CONTACTED", "REPLIED", "REJECTED", "REVIEW", "ARCHIVED"]
 
-# --- Hard relevance filter --------------------------------------------------
-# Per explicit user requirement (revised 2026-07): this is NOT just a
-# scoring signal, it's a hard gate. GA4 is non-negotiable -- a job is only
-# kept if GA4(-family) is explicitly required, AND at least one of
-# BigQuery/Looker Studio/SQL is also required alongside it. GA4+BigQuery is
-# the ideal match (reflected in fit_score), but GA4+Looker or GA4+SQL are
-# also acceptable per the user's correction -- title alone is never enough.
+# --- Relevance gate (revised 2026-12, per Gadi) -----------------------------
+# History: 2026-07 GA4 was a hard must (GA4 AND BigQuery/Looker/SQL). In
+# practice almost no Israeli analyst posting names GA4 (7 of ~970 scanned
+# Jul-Dec 2026), and Gadi flagged marketing/data analyst roles WITHOUT GA4
+# (SQL + Tableau/Power BI, incl. junior) as relevant -- so GA4 is no longer
+# required. The data-stack requirement stays: title alone is never enough.
+#   main list (NEW): data stack AND (GA4 OR fit_score >= MAIN_MIN_FIT_SCORE)
+#   REVIEW (hidden): data stack AND fit_score >= REVIEW_MIN_FIT_SCORE
+#   ARCHIVED:        everything else
 GA4_FAMILY_TERMS = ["ga4", "google analytics 4", "google analytics", "gtm", "google tag manager",
                     "גוגל אנליטיקס"]
 BIGQUERY_FAMILY_TERMS = ["bigquery", "big query", "bq"]
-# Widened 2026-12 per Gadi: Tableau / Power BI / Python also count as the
-# second requirement next to GA4 (GA4 itself stays mandatory).
 SECONDARY_STACK_TERMS = BIGQUERY_FAMILY_TERMS + ["looker", "looker studio", "sql",
                                                  "tableau", "power bi", "powerbi", "python"]
-
-# --- Near-miss tier (added 2026-12, per Gadi's decision) ---------------------
-# The GA4 gate above is unchanged and still defines the main list. But in
-# practice almost no Israeli analyst posting names GA4 (1 of ~960 scanned
-# Jul-Dec 2026), so everything else was archived and the dashboard sat empty.
-# A job that has the secondary stack (BigQuery/Looker/SQL) and a decent
-# fit_score, but no GA4 mention, now goes to status REVIEW instead of
-# ARCHIVED: hidden from the default view, one filter click away.
-REVIEW_MIN_FIT_SCORE = 50
+MAIN_MIN_FIT_SCORE = 50
+REVIEW_MIN_FIT_SCORE = 35
