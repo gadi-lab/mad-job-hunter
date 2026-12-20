@@ -146,7 +146,12 @@ STATUS_VALUES = ["NEW", "APPROVED", "CONTACTED", "REPLIED", "REJECTED", "REVIEW"
 GA4_FAMILY_TERMS = ["ga4", "google analytics 4", "google analytics", "gtm", "google tag manager",
                     "גוגל אנליטיקס"]
 BIGQUERY_FAMILY_TERMS = ["bigquery", "big query", "bq"]
+# Generic BI wording counts too (Gadi, 2026-12): many Israeli postings say
+# only "BI tools"/"מערכות BI" without naming one. Matched as phrases --
+# a bare "bi" would hit unrelated words.
+GENERIC_BI_TERMS = ["bi tool", "bi system", "bi platform", "bi solution", "business intelligence",
+                    "כלי bi", "כלי ה-bi", "כלי ה bi", "מערכות bi", "מערכת bi", "מערכות ה-bi"]
 SECONDARY_STACK_TERMS = BIGQUERY_FAMILY_TERMS + ["looker", "looker studio", "sql",
-                                                 "tableau", "power bi", "powerbi", "python"]
+                                                 "tableau", "power bi", "powerbi", "python"] + GENERIC_BI_TERMS
 MAIN_MIN_FIT_SCORE = 50
 REVIEW_MIN_FIT_SCORE = 35
