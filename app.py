@@ -229,7 +229,14 @@ else:
 st.sidebar.header("סינון")
 min_score = st.sidebar.slider("ציון התאמה מינימלי (fit score) — משרות שטרם דורגו תמיד יוצגו", 0, 100, 0)
 sources = st.sidebar.multiselect("מקור", sorted(df["source"].unique()), default=list(sorted(df["source"].unique())))
-statuses = st.sidebar.multiselect("סטטוס", STATUS_VALUES, default=[s for s in STATUS_VALUES if s != "ARCHIVED"])
+# REVIEW = near miss (no GA4 in the posting, but SQL/BigQuery/Looker and a
+# decent fit -- see relevance.classify). Hidden by default so the main list
+# keeps the GA4 rule; one click in this filter shows them.
+statuses = st.sidebar.multiselect("סטטוס", STATUS_VALUES,
+                                  default=[s for s in STATUS_VALUES if s not in ("ARCHIVED", "REVIEW")])
+review_count = int((df["status"] == "REVIEW").sum())
+if review_count and "REVIEW" not in statuses:
+    st.sidebar.info(f"{review_count} משרות כמעט-מתאימות (בלי GA4) בסטטוס REVIEW — הוסף REVIEW לסינון כדי לראות אותן.")
 hide_contacted = st.sidebar.checkbox("הצג רק חברות שלא פנינו אליהן עדיין", value=False)
 
 filtered = df[

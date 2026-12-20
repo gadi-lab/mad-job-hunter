@@ -80,9 +80,15 @@ CORE_STACK_TERMS = [
 SOURCES = {
     "alljobs": {"enabled": True, "engine": "requests"},
     "drushim": {"enabled": True, "engine": "playwright"},
-    "jobmaster": {"enabled": True, "engine": "playwright"},
-    "jobnet": {"enabled": True, "engine": "playwright"},
-    "gotfriends": {"enabled": True, "engine": "playwright"},
+    # Disabled 2026-12: the generic scraper only ever collected nav/category
+    # pages from these three (jobmaster: "Job Search In UK", search-term
+    # pages; jobnet: `jobs?subprofid=` category links; gotfriends: "area/..."
+    # lobby pages) -- 0/137, 0/35 and 11/101 analyst-like titles. Each one
+    # still cost an LLM call before being rejected. Re-enable only after
+    # writing real per-posting selectors for the site.
+    "jobmaster": {"enabled": False, "engine": "playwright"},
+    "jobnet": {"enabled": False, "engine": "playwright"},
+    "gotfriends": {"enabled": False, "engine": "playwright"},
     "sqlink": {"enabled": True, "engine": "playwright"},
     "dialog": {"enabled": True, "engine": "playwright"},
     "secrethunter": {"enabled": False, "engine": "playwright"},  # domain unreachable at setup time — verify URL before enabling
@@ -110,7 +116,7 @@ BRAND = {
     "color_black": "#111111",
 }
 
-STATUS_VALUES = ["NEW", "APPROVED", "CONTACTED", "REPLIED", "REJECTED", "ARCHIVED"]
+STATUS_VALUES = ["NEW", "APPROVED", "CONTACTED", "REPLIED", "REJECTED", "REVIEW", "ARCHIVED"]
 
 # --- Hard relevance filter --------------------------------------------------
 # Per explicit user requirement (revised 2026-07): this is NOT just a
@@ -122,3 +128,12 @@ STATUS_VALUES = ["NEW", "APPROVED", "CONTACTED", "REPLIED", "REJECTED", "ARCHIVE
 GA4_FAMILY_TERMS = ["ga4", "google analytics 4", "google analytics", "gtm", "google tag manager"]
 BIGQUERY_FAMILY_TERMS = ["bigquery", "big query", "bq"]
 SECONDARY_STACK_TERMS = BIGQUERY_FAMILY_TERMS + ["looker", "looker studio", "sql"]
+
+# --- Near-miss tier (added 2026-12, per Gadi's decision) ---------------------
+# The GA4 gate above is unchanged and still defines the main list. But in
+# practice almost no Israeli analyst posting names GA4 (1 of ~960 scanned
+# Jul-Dec 2026), so everything else was archived and the dashboard sat empty.
+# A job that has the secondary stack (BigQuery/Looker/SQL) and a decent
+# fit_score, but no GA4 mention, now goes to status REVIEW instead of
+# ARCHIVED: hidden from the default view, one filter click away.
+REVIEW_MIN_FIT_SCORE = 50

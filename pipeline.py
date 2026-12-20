@@ -18,7 +18,7 @@ import db
 import enrichment
 import link_check
 import parser as llm_parser
-from relevance import passes_hard_filter
+import relevance
 from config import (
     ALL_SEARCH_KEYWORDS, SOURCES, GREENHOUSE_BOARD_TOKENS, COMEET_COMPANY_UIDS,
     RSS_FEED_URLS, BASE_DIR,
@@ -26,6 +26,10 @@ from config import (
 from scrapers.base import RawJob, within_recency_window
 
 SCRAPE_CACHE_PATH = BASE_DIR / "data" / "scrape_cache.json"
+
+# Below this length a scraped snippet almost never contains the requirements
+# section, so it's worth fetching the detail page (where that's cheap).
+MIN_DESCRIPTION_CHARS = 300
 
 # All enabled sources, in the order run_scrapers() walks them -- used only
 # to report "step i/N" progress, not to change scraping behavior.
@@ -128,7 +132,8 @@ def _load_scrape_cache() -> list[RawJob]:
 def _parse_gate_and_enrich(conn, *, job_id: int, company_id: int, job_title: str, source: str, description: str):
     """Shared by both 'brand new posting' and 'reprocess a pending backlog
     row' paths: LLM parse -> hard relevance gate -> enrichment. Returns one
-    of 'parsed' | 'parse_failed' | 'filtered_out'.
+    of 'parsed' | 'review' | 'parse_failed' | 'filtered_out' ('review' =
+    near miss, stored with status REVIEW -- see relevance.classify).
 
     IMPORTANT (cost bug fixed 2026-07): a job that fails the relevance gate
     is a genuine, deterministic verdict on that job's actual content -- re-
@@ -145,7 +150,8 @@ def _parse_gate_and_enrich(conn, *, job_id: int, company_id: int, job_title: str
 
     tech_stack = parsed.get("required_tech_stack", [])
     final_title = parsed.get("job_title") or job_title
-    if not passes_hard_filter(final_title, tech_stack, description):
+    verdict = relevance.classify(final_title, tech_stack, description, parsed.get("fit_score", 0))
+    if verdict == relevance.REJECT:
         db.update_job_enrichment(
             conn, job_id, required_tech_stack=tech_stack,
             seniority_level=parsed.get("seniority_level"), contact_email=None,
@@ -169,6 +175,9 @@ def _parse_gate_and_enrich(conn, *, job_id: int, company_id: int, job_title: str
     )
     if email:
         db.update_company_contact(conn, company_id, email, confidence)
+    if verdict == relevance.REVIEW:
+        db.set_job_status(conn, job_id, "REVIEW")
+        return "review"
     return "parsed"
 
 
@@ -187,15 +196,24 @@ def process_new_job(conn, raw: RawJob):
         posted_date=raw.posted_date,
     )
 
-    # Deliberately NOT fetching the full detail-page description here: that
-    # requires a fresh headless-browser launch per short-snippet job, which
-    # is both slow and (confirmed in testing) can hang an unattended batch
-    # run. The search-result snippet is enough for the LLM to score/gate on;
-    # the dashboard fetches the full text lazily, only for the one job a
-    # user actually opens -- see description_fetch.py.
+    # Browser-based detail fetches (drushim etc.) stay lazy -- a fresh
+    # headless-browser launch per job is slow and can hang an unattended
+    # batch run (see description_fetch.py). AllJobs is the exception: its
+    # search cards carry NO description at all (raw_description is empty),
+    # so the gate had nothing to judge, and its detail page is a plain
+    # requests fetch (~1s, no browser), confirmed 2026-12 to return the
+    # requirements text.
+    description = raw.raw_description or ""
+    if raw.source == "alljobs" and len(description) < MIN_DESCRIPTION_CHARS:
+        from scrapers import alljobs
+        fuller = alljobs.fetch_full_description(raw.job_url)
+        if len(fuller) > len(description):
+            description = fuller
+            db.update_raw_description(conn, job_id, description)
+
     return _parse_gate_and_enrich(
         conn, job_id=job_id, company_id=company_id,
-        job_title=raw.job_title, source=raw.source, description=raw.raw_description,
+        job_title=raw.job_title, source=raw.source, description=description,
     )
 
 
@@ -242,7 +260,7 @@ def parse_new_jobs(raw_jobs: list[RawJob], progress_cb=None) -> dict:
     """progress_cb(stage: str, current: int, total: int) -- optional, called
     once per new (non-duplicate) job for UI/ETA reporting. `total` is an
     estimate (len(raw_jobs)) since duplicates are only known once checked."""
-    stats = {"new": 0, "duplicate": 0, "skipped_too_old": 0, "parsed": 0, "parse_failed": 0, "filtered_out": 0}
+    stats = {"new": 0, "duplicate": 0, "skipped_too_old": 0, "parsed": 0, "review": 0, "parse_failed": 0, "filtered_out": 0}
     total = len(raw_jobs)
     with db.get_conn() as conn:
         for i, raw in enumerate(raw_jobs):

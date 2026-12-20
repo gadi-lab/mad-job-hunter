@@ -17,10 +17,11 @@ still be spot-checked against the live site periodically -- boutique-agency
 sites redesign without notice far more often than major job boards.
 """
 import re
+from urllib.parse import unquote
 
 from playwright.sync_api import sync_playwright
 
-from .base import RawJob, launch_chromium
+from .base import RawJob, launch_chromium, looks_relevant
 
 JOB_NAV_HINTS = ["job", "position", "vacan", "career", "משרות", "דרושים", "לוח"]
 JOB_HREF_HINTS = re.compile(r"job|position|vacan|mishr|drush|career", re.IGNORECASE)
@@ -41,8 +42,15 @@ SITE_CONFIGS = {
     "jobmaster": {"start_url": "https://www.jobmaster.co.il/jobs/"},
     "jobnet": {"start_url": "https://www.jobnet.co.il/"},
     "gotfriends": {"start_url": "https://www.gotfriends.co.il/"},
-    "sqlink": {"start_url": "https://www.sqlink.com/"},
-    "dialog": {"start_url": "https://www.dialog.co.il/"},
+    # sqlink/dialog list real postings, but across every field (Cobol, Java,
+    # hardware...). job_url_re keeps only single-posting links (verified URL
+    # shapes 2026-12), and title_prefilter applies the same loose
+    # looks_relevant() title check AllJobs uses, so unrelated roles don't
+    # each cost an LLM call just to be rejected.
+    "sqlink": {"start_url": "https://www.sqlink.com/",
+               "job_url_re": r"sqlink\.com/career/[^/?#]+/[^/?#]+/[^/?#]+/?$", "title_prefilter": True},
+    "dialog": {"start_url": "https://www.dialog.co.il/",
+               "job_url_re": r"dialog\.co\.il/high-tech/jobs/[^/?#]+/[^/?#]+/?$", "title_prefilter": True},
     "secrethunter": {"start_url": "https://www.secrethunter.co.il/"},
 }
 
@@ -123,6 +131,12 @@ def scrape_site(site_key: str, max_jobs: int = 100) -> list[RawJob]:
                 except Exception:
                     continue
             candidates = [c for c in drilled if not CATEGORY_HREF_RE.search(c[0])] or candidates
+
+        job_url_re = re.compile(cfg["job_url_re"], re.IGNORECASE) if cfg.get("job_url_re") else None
+        if job_url_re:
+            candidates = [c for c in candidates if job_url_re.search(unquote(c[0]))]
+        if cfg.get("title_prefilter"):
+            candidates = [c for c in candidates if looks_relevant(c[1])]
 
         for href, text, anchor in candidates[:max_jobs]:
             if href in jobs:
