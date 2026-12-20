@@ -51,10 +51,12 @@ EXTRACT_TOOL = {
                 "maximum": 100,
                 "description": (
                     "How well M:AD's Managed Analyst model fits this role. M:AD embeds a "
-                    "trained analyst (GA4, GTM, SQL, BigQuery, Looker Studio, Tableau) inside "
+                    "trained analyst (GA4, GTM, SQL, BigQuery, Looker Studio, Tableau, Power BI) inside "
                     "the client 3 days on-site / 2 days remote, backed by senior M:AD data "
                     "leadership. Score high (70-100) when the role IS essentially an in-house "
-                    "digital/data/BI analyst position requiring 2+ of the core stack tools. "
+                    "digital/data/marketing/product/BI analyst position requiring 2+ of the core "
+                    "stack tools (GA4 is a plus, not required; junior roles are a good fit too, "
+                    "since M:AD trains its analysts). "
                     "Score low (1-30) when the role is unrelated (e.g. general software "
                     "engineering, sales, non-technical) or requires a full-time senior "
                     "leadership hire M:AD doesn't place (e.g. Head of Data, CTO)."
